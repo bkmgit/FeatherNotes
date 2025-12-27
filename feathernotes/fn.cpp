@@ -22,7 +22,7 @@
 #include "treedelegate.h"
 #include "warningbar.h"
 #include "spinbox.h"
-#include "simplecrypt.h"
+#include "plusaes.hpp"
 #include "settings.h"
 #include "help.h"
 #include "filedialog.h"
@@ -1303,8 +1303,23 @@ void FN::fileOpen (const QString &filePath, bool startup, bool startWithLastFile
             QTextStream in (&file);
             QString cntnt = in.readAll();
             file.close();
-            SimpleCrypt crypto (Q_UINT64_C(0xc9a25eb1610eb104));
-            QString decrypted = crypto.decryptToString (cntnt);
+            //SimpleCrypt crypto (Q_UINT64_C(0xc9a25eb1610eb104));
+            //QString decrypted = crypto.decryptToString (cntnt);
+            // 16-char = 128-bit
+            const std::vector<unsigned char> key = 
+                plusaes::key_from_string(&"EncryptionKey128");
+            const unsigned char iv[16] = {
+                  0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07,
+                  0x08, 0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x0E, 0x0F,
+            };
+            std::string data_in = cntnt.toStdString();
+            std::vector<unsigned char> data(data_in.begin(), data_in.end());
+            // decrypt
+            plusaes::crypt_ctr(&data[0], data.size(), &key[0],
+                                 key.size(), &iv);
+            std::string data_out(data.begin(), data.end());
+            QString decrypted = QString::fromStdString(data_out);
+
             if (decrypted.isEmpty())
                 decrypted = cntnt;
             QDomDocument document;
@@ -1815,9 +1830,22 @@ bool FN::fileSave (const QString &filePath)
         if (outputFile.open (QFile::WriteOnly))
         {
             setNodesTexts();
-            SimpleCrypt crypto (Q_UINT64_C (0xc9a25eb1610eb104));
-            QString encrypted = crypto.encryptToString (model_->domDocument.toString());
-
+            //SimpleCrypt crypto (Q_UINT64_C (0xc9a25eb1610eb104));
+            //QString encrypted = crypto.encryptToString (model_->domDocument.toString());
+            // 16-char = 128-bit
+            const std::vector<unsigned char> key =
+                plusaes::key_from_string(&"EncryptionKey128");
+            const unsigned char iv[16] = {
+                  0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07,
+                  0x08, 0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x0E, 0x0F,
+            };
+            std::string data_in = (model_->domDocument.toString()).toStdString();
+            std::vector<unsigned char> data(data_in.begin(), data_in.end());
+            // decrypt
+            plusaes::crypt_ctr(&data[0], data.size(), &key[0],
+                                 key.size(), &iv);
+            std::string data_out(data.begin(), data.end());
+            QString encrypted = QString::fromStdString(data_out);
             QTextStream out (&outputFile);
             out << encrypted;
             outputFile.close();

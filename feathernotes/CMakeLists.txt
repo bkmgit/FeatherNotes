@@ -69,7 +69,6 @@ set(feathernotes_SRCS
     lineedit.cpp
     pref.cpp
     textedit.cpp
-    simplecrypt.cpp
     vscrollbar.cpp
     printing.cpp
     svgicons.cpp)
